@@ -1,0 +1,6 @@
+{
+  "name": "Strata Desk",
+  "description": "Autonomous self-improving multi-broker scalping agent covering stocks, crypto, futures, and prop firms with real-time risk guardrails and interactive backtesting.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

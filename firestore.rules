@@ -1,0 +1,321 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global safety net: default deny everything
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isVerifiedUser() && request.auth.uid == userId;
+    }
+
+    function isValidStrategyParams(p) {
+      return p is map
+        && p.keys().hasAll([
+          'emaFast',
+          'emaSlow',
+          'rsiPeriod',
+          'rsiOversold',
+          'rsiOverbought',
+          'atrStopMult',
+          'atrTargetMult',
+          'volumeImbalanceMin',
+          'maxSpreadBps',
+          'cooldownBars'
+        ])
+        && p.keys().hasOnly([
+          'emaFast',
+          'emaSlow',
+          'rsiPeriod',
+          'rsiOversold',
+          'rsiOverbought',
+          'atrStopMult',
+          'atrTargetMult',
+          'volumeImbalanceMin',
+          'maxSpreadBps',
+          'cooldownBars'
+        ])
+        && p.emaFast is number && p.emaFast >= 3 && p.emaFast <= 50
+        && p.emaSlow is number && p.emaSlow >= 10 && p.emaSlow <= 200
+        && p.rsiPeriod is number && p.rsiPeriod >= 5 && p.rsiPeriod <= 30
+        && p.rsiOversold is number && p.rsiOversold >= 10 && p.rsiOversold <= 45
+        && p.rsiOverbought is number && p.rsiOverbought >= 55 && p.rsiOverbought <= 90
+        && p.atrStopMult is number && p.atrStopMult >= 0.5 && p.atrStopMult <= 5
+        && p.atrTargetMult is number && p.atrTargetMult >= 0.8 && p.atrTargetMult <= 8
+        && p.volumeImbalanceMin is number && p.volumeImbalanceMin >= 1 && p.volumeImbalanceMin <= 4
+        && p.maxSpreadBps is number && p.maxSpreadBps >= 0.5 && p.maxSpreadBps <= 40
+        && p.cooldownBars is number && p.cooldownBars >= 0 && p.cooldownBars <= 25;
+    }
+
+    function isValidRiskConfig(d) {
+      return d.ownerId is string && d.ownerId == request.auth.uid && d.ownerId.size() <= 128
+        && d.maxDailyLossPct is number && d.maxDailyLossPct >= 0.25 && d.maxDailyLossPct <= 25
+        && d.maxTrailingDrawdownPct is number && d.maxTrailingDrawdownPct >= 0.5 && d.maxTrailingDrawdownPct <= 40
+        && d.riskPerTradePct is number && d.riskPerTradePct >= 0.05 && d.riskPerTradePct <= 5
+        && d.maxOpenPositions is int && d.maxOpenPositions >= 1 && d.maxOpenPositions <= 20
+        && d.maxSpreadBps is number && d.maxSpreadBps >= 0.5 && d.maxSpreadBps <= 50
+        && d.maxConsecutiveLosses is int && d.maxConsecutiveLosses >= 1 && d.maxConsecutiveLosses <= 15
+        && d.newsBlackoutGuard is bool
+        && d.propConsistencyGuard is bool
+        && d.autoImproveEnabled is bool
+        && d.autoImproveIntervalTrades is int && d.autoImproveIntervalTrades >= 3 && d.autoImproveIntervalTrades <= 100
+        && d.killSwitchActive is bool
+        && d.updatedAt is timestamp;
+    }
+
+    function isValidBrokerState(d) {
+      return d.ownerId is string && d.ownerId == request.auth.uid && d.ownerId.size() <= 128
+        && d.brokerId is string && isValidId(d.brokerId) && d.brokerId.size() <= 64
+        && d.mode is string && d.mode in ['paper', 'live']
+        && d.connected is bool
+        && d.routingEnabled is bool
+        && d.equity is number && d.equity >= 0 && d.equity <= 100000000
+        && d.accountLabel is string && d.accountLabel.size() >= 1 && d.accountLabel.size() <= 120
+        && d.updatedAt is timestamp;
+    }
+
+    function isValidStrategyVersion(d) {
+      return d.ownerId is string && d.ownerId == request.auth.uid && d.ownerId.size() <= 128
+        && d.version is int && d.version >= 1 && d.version <= 10000
+        && d.label is string && d.label.size() >= 1 && d.label.size() <= 120
+        && d.source is string && d.source in ['baseline', 'ai-reflection', 'ai-backtest', 'manual']
+        && d.regime is string && d.regime.size() >= 1 && d.regime.size() <= 80
+        && d.rationale is string && d.rationale.size() >= 1 && d.rationale.size() <= 1200
+        && d.expectedImpact is string && d.expectedImpact.size() >= 1 && d.expectedImpact.size() <= 600
+        && isValidStrategyParams(d.params)
+        && d.winRateAtCreation is number && d.winRateAtCreation >= 0 && d.winRateAtCreation <= 100
+        && d.profitFactorAtCreation is number && d.profitFactorAtCreation >= 0 && d.profitFactorAtCreation <= 100
+        && d.isActive is bool
+        && d.createdAtIso is string && d.createdAtIso.size() >= 1 && d.createdAtIso.size() <= 64
+        && d.createdAt is timestamp;
+    }
+
+    function isValidTradeRecord(d) {
+      return d.ownerId is string && d.ownerId == request.auth.uid && d.ownerId.size() <= 128
+        && d.symbol is string && d.symbol.size() >= 1 && d.symbol.size() <= 24
+        && d.assetClass is string && d.assetClass in ['stocks', 'crypto', 'futures', 'prop']
+        && d.brokerId is string && isValidId(d.brokerId) && d.brokerId.size() <= 64
+        && d.side is string && d.side in ['long', 'short']
+        && d.qty is number && d.qty > 0 && d.qty <= 1000000
+        && d.entryPrice is number && d.entryPrice > 0 && d.entryPrice <= 10000000
+        && d.exitPrice is number && d.exitPrice > 0 && d.exitPrice <= 10000000
+        && d.pnl is number && d.pnl >= -10000000 && d.pnl <= 10000000
+        && d.rMultiple is number && d.rMultiple >= -100 && d.rMultiple <= 100
+        && d.fees is number && d.fees >= 0 && d.fees <= 100000
+        && d.slippageBps is number && d.slippageBps >= 0 && d.slippageBps <= 500
+        && d.holdSeconds is int && d.holdSeconds >= 0 && d.holdSeconds <= 604800
+        && d.exitReason is string && d.exitReason.size() >= 1 && d.exitReason.size() <= 64
+        && d.strategyVersion is int && d.strategyVersion >= 1 && d.strategyVersion <= 10000
+        && d.closedAtIso is string && d.closedAtIso.size() >= 1 && d.closedAtIso.size() <= 64
+        && d.createdAt is timestamp;
+    }
+
+    function isValidReflectionReport(d) {
+      return d.ownerId is string && d.ownerId == request.auth.uid && d.ownerId.size() <= 128
+        && d.symbol is string && d.symbol.size() >= 1 && d.symbol.size() <= 24
+        && d.assetClass is string && d.assetClass in ['stocks', 'crypto', 'futures', 'prop']
+        && d.regime is string && d.regime.size() >= 1 && d.regime.size() <= 80
+        && d.diagnosis is string && d.diagnosis.size() >= 1 && d.diagnosis.size() <= 1800
+        && d.keyFindings is list && d.keyFindings.size() >= 1 && d.keyFindings.size() <= 8 && d.keyFindings[0] is string && d.keyFindings[0].size() <= 400
+        && d.riskAdjustment is string && d.riskAdjustment.size() >= 1 && d.riskAdjustment.size() <= 600
+        && isValidStrategyParams(d.proposedParams)
+        && isValidStrategyParams(d.baseParams)
+        && d.expectedImpact is string && d.expectedImpact.size() >= 1 && d.expectedImpact.size() <= 600
+        && d.confidence is number && d.confidence >= 0 && d.confidence <= 1
+        && d.applied is bool
+        && (!('gatePassed' in d) || d.gatePassed is bool)
+        && (!('gateSummary' in d) || (d.gateSummary is string && d.gateSummary.size() <= 400))
+        && d.createdAtIso is string && d.createdAtIso.size() >= 1 && d.createdAtIso.size() <= 64
+        && d.createdAt is timestamp;
+    }
+
+    function isValidBacktestRun(d) {
+      return d.ownerId is string && d.ownerId == request.auth.uid && d.ownerId.size() <= 128
+        && d.symbol is string && d.symbol.size() >= 1 && d.symbol.size() <= 24
+        && d.assetClass is string && d.assetClass in ['stocks', 'crypto', 'futures', 'prop']
+        && d.timeframe is string && d.timeframe in ['1m', '5m', '15m']
+        && d.barsTested is int && d.barsTested >= 50 && d.barsTested <= 5000
+        && d.startingCapital is number && d.startingCapital >= 1000 && d.startingCapital <= 100000000
+        && d.endingCapital is number && d.endingCapital >= 0 && d.endingCapital <= 1000000000
+        && d.netPnl is number && d.netPnl >= -100000000 && d.netPnl <= 1000000000
+        && d.returnPct is number && d.returnPct >= -100 && d.returnPct <= 10000
+        && d.totalTrades is int && d.totalTrades >= 0 && d.totalTrades <= 10000
+        && d.winRate is number && d.winRate >= 0 && d.winRate <= 100
+        && d.profitFactor is number && d.profitFactor >= 0 && d.profitFactor <= 100
+        && d.sharpeRatio is number && d.sharpeRatio >= -50 && d.sharpeRatio <= 50
+        && d.maxDrawdownPct is number && d.maxDrawdownPct >= 0 && d.maxDrawdownPct <= 100
+        && d.propRulePassed is bool
+        && isValidStrategyParams(d.params)
+        && d.createdAtIso is string && d.createdAtIso.size() >= 1 && d.createdAtIso.size() <= 64
+        && d.createdAt is timestamp;
+    }
+
+    match /users/{userId}/riskConfig/{configId} {
+      allow get: if isOwner(userId) && isValidId(configId);
+      allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+      allow create: if isOwner(userId)
+        && isValidId(configId)
+        && isValidRiskConfig(incoming())
+        && incoming().keys().hasAll([
+          'ownerId', 'maxDailyLossPct', 'maxTrailingDrawdownPct', 'riskPerTradePct',
+          'maxOpenPositions', 'maxSpreadBps', 'maxConsecutiveLosses', 'newsBlackoutGuard',
+          'propConsistencyGuard', 'autoImproveEnabled', 'autoImproveIntervalTrades',
+          'killSwitchActive', 'updatedAt'
+        ])
+        && incoming().keys().hasOnly([
+          'ownerId', 'maxDailyLossPct', 'maxTrailingDrawdownPct', 'riskPerTradePct',
+          'maxOpenPositions', 'maxSpreadBps', 'maxConsecutiveLosses', 'newsBlackoutGuard',
+          'propConsistencyGuard', 'autoImproveEnabled', 'autoImproveIntervalTrades',
+          'killSwitchActive', 'updatedAt'
+        ])
+        && incoming().updatedAt == request.time;
+      allow update: if isOwner(userId)
+        && isValidId(configId)
+        && isValidRiskConfig(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'maxDailyLossPct', 'maxTrailingDrawdownPct', 'riskPerTradePct',
+          'maxOpenPositions', 'maxSpreadBps', 'maxConsecutiveLosses', 'newsBlackoutGuard',
+          'propConsistencyGuard', 'autoImproveEnabled', 'autoImproveIntervalTrades',
+          'killSwitchActive', 'updatedAt'
+        ]);
+      allow delete: if false;
+    }
+
+    match /users/{userId}/brokers/{brokerId} {
+      allow get: if isOwner(userId) && isValidId(brokerId);
+      allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+      allow create: if isOwner(userId)
+        && isValidId(brokerId)
+        && isValidBrokerState(incoming())
+        && incoming().brokerId == brokerId
+        && incoming().keys().hasAll(['ownerId', 'brokerId', 'mode', 'connected', 'routingEnabled', 'equity', 'accountLabel', 'updatedAt'])
+        && incoming().keys().hasOnly(['ownerId', 'brokerId', 'mode', 'connected', 'routingEnabled', 'equity', 'accountLabel', 'updatedAt'])
+        && incoming().updatedAt == request.time;
+      allow update: if isOwner(userId)
+        && isValidId(brokerId)
+        && isValidBrokerState(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().brokerId == existing().brokerId
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['mode', 'connected', 'routingEnabled', 'equity', 'accountLabel', 'updatedAt']);
+      allow delete: if false;
+    }
+
+    match /users/{userId}/strategyVersions/{versionId} {
+      allow get: if isOwner(userId) && isValidId(versionId);
+      allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+      allow create: if isOwner(userId)
+        && isValidId(versionId)
+        && isValidStrategyVersion(incoming())
+        && incoming().keys().hasAll([
+          'ownerId', 'version', 'label', 'source', 'regime', 'rationale', 'expectedImpact',
+          'params', 'winRateAtCreation', 'profitFactorAtCreation', 'isActive', 'createdAtIso', 'createdAt'
+        ])
+        && incoming().keys().hasOnly([
+          'ownerId', 'version', 'label', 'source', 'regime', 'rationale', 'expectedImpact',
+          'params', 'winRateAtCreation', 'profitFactorAtCreation', 'isActive', 'createdAtIso', 'createdAt'
+        ])
+        && incoming().createdAt == request.time;
+      allow update: if isOwner(userId)
+        && isValidId(versionId)
+        && isValidStrategyVersion(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly(['isActive']);
+      allow delete: if isOwner(userId) && isValidId(versionId) && existing().ownerId == request.auth.uid;
+    }
+
+    match /users/{userId}/trades/{tradeId} {
+      allow get: if isOwner(userId) && isValidId(tradeId);
+      allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+      allow create: if isOwner(userId)
+        && isValidId(tradeId)
+        && isValidTradeRecord(incoming())
+        && incoming().keys().hasAll([
+          'ownerId', 'symbol', 'assetClass', 'brokerId', 'side', 'qty', 'entryPrice', 'exitPrice',
+          'pnl', 'rMultiple', 'fees', 'slippageBps', 'holdSeconds', 'exitReason', 'strategyVersion',
+          'closedAtIso', 'createdAt'
+        ])
+        && incoming().keys().hasOnly([
+          'ownerId', 'symbol', 'assetClass', 'brokerId', 'side', 'qty', 'entryPrice', 'exitPrice',
+          'pnl', 'rMultiple', 'fees', 'slippageBps', 'holdSeconds', 'exitReason', 'strategyVersion',
+          'closedAtIso', 'createdAt'
+        ])
+        && incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isOwner(userId) && isValidId(tradeId) && existing().ownerId == request.auth.uid;
+    }
+
+    match /users/{userId}/reflections/{reflectionId} {
+      allow get: if isOwner(userId) && isValidId(reflectionId);
+      allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+      allow create: if isOwner(userId)
+        && isValidId(reflectionId)
+        && isValidReflectionReport(incoming())
+        && incoming().keys().hasAll([
+          'ownerId', 'symbol', 'assetClass', 'regime', 'diagnosis', 'keyFindings', 'riskAdjustment',
+          'proposedParams', 'baseParams', 'expectedImpact', 'confidence', 'applied', 'createdAtIso', 'createdAt'
+        ])
+        && incoming().keys().hasOnly([
+          'ownerId', 'symbol', 'assetClass', 'regime', 'diagnosis', 'keyFindings', 'riskAdjustment',
+          'proposedParams', 'baseParams', 'expectedImpact', 'confidence', 'applied',
+          'gatePassed', 'gateSummary', 'createdAtIso', 'createdAt'
+        ])
+        && incoming().createdAt == request.time;
+      allow update: if isOwner(userId)
+        && isValidId(reflectionId)
+        && isValidReflectionReport(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && existing().applied == false
+        && incoming().applied == true
+        && incoming().diff(existing()).affectedKeys().hasOnly(['applied']);
+      allow delete: if isOwner(userId) && isValidId(reflectionId) && existing().ownerId == request.auth.uid;
+    }
+
+    match /users/{userId}/backtests/{backtestId} {
+      allow get: if isOwner(userId) && isValidId(backtestId);
+      allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+      allow create: if isOwner(userId)
+        && isValidId(backtestId)
+        && isValidBacktestRun(incoming())
+        && incoming().keys().hasAll([
+          'ownerId', 'symbol', 'assetClass', 'timeframe', 'barsTested', 'startingCapital',
+          'endingCapital', 'netPnl', 'returnPct', 'totalTrades', 'winRate', 'profitFactor',
+          'sharpeRatio', 'maxDrawdownPct', 'propRulePassed', 'params', 'createdAtIso', 'createdAt'
+        ])
+        && incoming().keys().hasOnly([
+          'ownerId', 'symbol', 'assetClass', 'timeframe', 'barsTested', 'startingCapital',
+          'endingCapital', 'netPnl', 'returnPct', 'totalTrades', 'winRate', 'profitFactor',
+          'sharpeRatio', 'maxDrawdownPct', 'propRulePassed', 'params', 'createdAtIso', 'createdAt'
+        ])
+        && incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isOwner(userId) && isValidId(backtestId) && existing().ownerId == request.auth.uid;
+    }
+  }
+}

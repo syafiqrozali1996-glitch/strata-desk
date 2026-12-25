@@ -1,0 +1,243 @@
+{
+  "entities": {
+    "RiskConfig": {
+      "title": "RiskConfig",
+      "description": "Real-time risk guardrails and autonomous self-improvement settings for a user's scalping agent.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "maxDailyLossPct": { "type": "number" },
+        "maxTrailingDrawdownPct": { "type": "number" },
+        "riskPerTradePct": { "type": "number" },
+        "maxOpenPositions": { "type": "integer" },
+        "maxSpreadBps": { "type": "number" },
+        "maxConsecutiveLosses": { "type": "integer" },
+        "newsBlackoutGuard": { "type": "boolean" },
+        "propConsistencyGuard": { "type": "boolean" },
+        "autoImproveEnabled": { "type": "boolean" },
+        "autoImproveIntervalTrades": { "type": "integer" },
+        "killSwitchActive": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerId",
+        "maxDailyLossPct",
+        "maxTrailingDrawdownPct",
+        "riskPerTradePct",
+        "maxOpenPositions",
+        "maxSpreadBps",
+        "maxConsecutiveLosses",
+        "newsBlackoutGuard",
+        "propConsistencyGuard",
+        "autoImproveEnabled",
+        "autoImproveIntervalTrades",
+        "killSwitchActive",
+        "updatedAt"
+      ]
+    },
+    "BrokerState": {
+      "title": "BrokerState",
+      "description": "User broker connection preference and paper/live routing flags.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "brokerId": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "mode": { "type": "string", "enum": ["paper", "live"] },
+        "connected": { "type": "boolean" },
+        "routingEnabled": { "type": "boolean" },
+        "equity": { "type": "number" },
+        "accountLabel": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "brokerId", "mode", "connected", "routingEnabled", "equity", "accountLabel", "updatedAt"]
+    },
+    "StrategyVersion": {
+      "title": "StrategyVersion",
+      "description": "Versioned scalping strategy parameters created by baseline, manual edits, or Gemini AI self-improvement.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "version": { "type": "integer" },
+        "label": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "source": { "type": "string", "enum": ["baseline", "ai-reflection", "ai-backtest", "manual"] },
+        "regime": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "rationale": { "type": "string", "minLength": 1, "maxLength": 1200 },
+        "expectedImpact": { "type": "string", "minLength": 1, "maxLength": 600 },
+        "params": { "type": "object" },
+        "winRateAtCreation": { "type": "number" },
+        "profitFactorAtCreation": { "type": "number" },
+        "isActive": { "type": "boolean" },
+        "createdAtIso": { "type": "string", "maxLength": 64 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerId",
+        "version",
+        "label",
+        "source",
+        "regime",
+        "rationale",
+        "expectedImpact",
+        "params",
+        "winRateAtCreation",
+        "profitFactorAtCreation",
+        "isActive",
+        "createdAtIso",
+        "createdAt"
+      ]
+    },
+    "TradeRecord": {
+      "title": "TradeRecord",
+      "description": "Executed closed scalp trade record persisted to the user's journal.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "symbol": { "type": "string", "minLength": 1, "maxLength": 24 },
+        "assetClass": { "type": "string", "enum": ["stocks", "crypto", "futures", "prop"] },
+        "brokerId": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "side": { "type": "string", "enum": ["long", "short"] },
+        "qty": { "type": "number" },
+        "entryPrice": { "type": "number" },
+        "exitPrice": { "type": "number" },
+        "pnl": { "type": "number" },
+        "rMultiple": { "type": "number" },
+        "fees": { "type": "number" },
+        "slippageBps": { "type": "number" },
+        "holdSeconds": { "type": "integer" },
+        "exitReason": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "strategyVersion": { "type": "integer" },
+        "closedAtIso": { "type": "string", "maxLength": 64 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerId",
+        "symbol",
+        "assetClass",
+        "brokerId",
+        "side",
+        "qty",
+        "entryPrice",
+        "exitPrice",
+        "pnl",
+        "rMultiple",
+        "fees",
+        "slippageBps",
+        "holdSeconds",
+        "exitReason",
+        "strategyVersion",
+        "closedAtIso",
+        "createdAt"
+      ]
+    },
+    "ReflectionReport": {
+      "title": "ReflectionReport",
+      "description": "AI post-trade diagnosis and bounded parameter mutation proposal.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "symbol": { "type": "string", "minLength": 1, "maxLength": 24 },
+        "assetClass": { "type": "string", "enum": ["stocks", "crypto", "futures", "prop"] },
+        "regime": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "diagnosis": { "type": "string", "minLength": 1, "maxLength": 1800 },
+        "keyFindings": { "type": "array" },
+        "riskAdjustment": { "type": "string", "minLength": 1, "maxLength": 600 },
+        "proposedParams": { "type": "object" },
+        "baseParams": { "type": "object" },
+        "expectedImpact": { "type": "string", "minLength": 1, "maxLength": 600 },
+        "confidence": { "type": "number" },
+        "applied": { "type": "boolean" },
+        "gatePassed": { "type": "boolean" },
+        "gateSummary": { "type": "string", "maxLength": 400 },
+        "createdAtIso": { "type": "string", "maxLength": 64 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerId",
+        "symbol",
+        "assetClass",
+        "regime",
+        "diagnosis",
+        "keyFindings",
+        "riskAdjustment",
+        "proposedParams",
+        "baseParams",
+        "expectedImpact",
+        "confidence",
+        "applied",
+        "createdAtIso",
+        "createdAt"
+      ]
+    },
+    "BacktestRun": {
+      "title": "BacktestRun",
+      "description": "Saved backtest run summary with key performance metrics and bounded equity curve.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "symbol": { "type": "string", "minLength": 1, "maxLength": 24 },
+        "assetClass": { "type": "string", "enum": ["stocks", "crypto", "futures", "prop"] },
+        "timeframe": { "type": "string", "enum": ["1m", "5m", "15m"] },
+        "barsTested": { "type": "integer" },
+        "startingCapital": { "type": "number" },
+        "endingCapital": { "type": "number" },
+        "netPnl": { "type": "number" },
+        "returnPct": { "type": "number" },
+        "totalTrades": { "type": "integer" },
+        "winRate": { "type": "number" },
+        "profitFactor": { "type": "number" },
+        "sharpeRatio": { "type": "number" },
+        "maxDrawdownPct": { "type": "number" },
+        "propRulePassed": { "type": "boolean" },
+        "params": { "type": "object" },
+        "createdAtIso": { "type": "string", "maxLength": 64 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerId",
+        "symbol",
+        "assetClass",
+        "timeframe",
+        "barsTested",
+        "startingCapital",
+        "endingCapital",
+        "netPnl",
+        "returnPct",
+        "totalTrades",
+        "winRate",
+        "profitFactor",
+        "sharpeRatio",
+        "maxDrawdownPct",
+        "propRulePassed",
+        "params",
+        "createdAtIso",
+        "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/riskConfig/{configId}": {
+      "schema": { "$ref": "#/entities/RiskConfig" },
+      "description": "User's active real-time risk guardrails configuration."
+    },
+    "/users/{userId}/brokers/{brokerId}": {
+      "schema": { "$ref": "#/entities/BrokerState" },
+      "description": "User's multi-broker routing and mode settings."
+    },
+    "/users/{userId}/strategyVersions/{versionId}": {
+      "schema": { "$ref": "#/entities/StrategyVersion" },
+      "description": "Versioned strategy parameters produced by baseline, manual edits, or Gemini AI tuning."
+    },
+    "/users/{userId}/trades/{tradeId}": {
+      "schema": { "$ref": "#/entities/TradeRecord" },
+      "description": "Closed scalping trades in the user's journal."
+    },
+    "/users/{userId}/reflections/{reflectionId}": {
+      "schema": { "$ref": "#/entities/ReflectionReport" },
+      "description": "Gemini AI post-trade reflections and proposed parameter mutations."
+    },
+    "/users/{userId}/backtests/{backtestId}": {
+      "schema": { "$ref": "#/entities/BacktestRun" },
+      "description": "Saved historical backtest summaries."
+    }
+  }
+}
