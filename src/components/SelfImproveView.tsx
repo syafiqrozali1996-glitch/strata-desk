@@ -7,6 +7,7 @@ import type {
   StrategyParams,
   StrategyVersion,
 } from '../types/trading';
+import { ConsensusVoteTable } from './ConsensusVoteTable';
 
 interface SelfImproveViewProps {
   activeVersion: StrategyVersion;
@@ -47,7 +48,7 @@ export function SelfImproveView({
             Autonomous self-improvement loop
           </h2>
           <p className="text-sm text-slate-400 mt-1.5 leading-relaxed">
-            Every Gemini mutation proposal runs automatically through a 60/40 walk-forward backtest gate before promotion. Changes that degrade out-of-sample profit factor, expectancy, drawdown, or prop firm rules are blocked automatically.
+            Every AI mutation proposal runs automatically through consensus voting and a 60/40 walk-forward backtest gate before promotion. Changes that miss quorum or degrade out-of-sample profit factor, expectancy, drawdown, or prop firm rules are blocked automatically.
           </p>
           <div className="mt-3 text-xs text-slate-500 flex items-center gap-2 flex-wrap">
             <span>Active: v{activeVersion.version} ({activeVersion.label})</span>
@@ -267,7 +268,7 @@ export function SelfImproveView({
           <div className="px-5 py-12 text-center">
             <p className="text-sm text-slate-300">No post-trade audit generated yet.</p>
             <p className="text-xs text-slate-500 mt-1.5 max-w-md mx-auto">
-              Run a gated Gemini audit to inspect recent trades, generate a parameter mutation, and automatically stress-test it on an unseen out-of-sample window before promoting.
+              Run a gated AI audit to query your active brain or consensus panel, generate a bounded parameter mutation, and automatically stress-test it on an unseen out-of-sample window before promoting.
             </p>
           </div>
         ) : (
@@ -283,6 +284,12 @@ export function SelfImproveView({
                 </span>
                 <span aria-hidden="true">·</span>
                 <span>{formatTimeShort(latestReflection.createdAtIso)}</span>
+                {latestReflection.providerSummary && (
+                  <>
+                    <span aria-hidden="true">·</span>
+                    <span className="text-sky-400">{latestReflection.providerSummary}</span>
+                  </>
+                )}
               </div>
 
               <p className="text-sm text-slate-200 leading-relaxed">{latestReflection.diagnosis}</p>
@@ -308,6 +315,18 @@ export function SelfImproveView({
                   <p className="text-emerald-300 leading-relaxed">{latestReflection.expectedImpact}</p>
                 </div>
               </div>
+
+              {latestReflection.votes && latestReflection.votes.length > 0 && (
+                <div className="pt-3 border-t border-slate-800/80">
+                  <ConsensusVoteTable
+                    consensusStatus={latestReflection.consensusStatus}
+                    agreementRatio={latestReflection.agreementRatio}
+                    dissentSummary={latestReflection.dissentSummary}
+                    providerSummary={latestReflection.providerSummary}
+                    votes={latestReflection.votes}
+                  />
+                </div>
+              )}
             </div>
 
             <div className="lg:col-span-5">

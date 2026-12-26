@@ -82,6 +82,9 @@ service cloud.firestore {
         && d.autoImproveEnabled is bool
         && d.autoImproveIntervalTrades is int && d.autoImproveIntervalTrades >= 3 && d.autoImproveIntervalTrades <= 100
         && d.killSwitchActive is bool
+        && (!('autoBreakevenAt1R' in d) || d.autoBreakevenAt1R is bool)
+        && (!('atrTrailingEnabled' in d) || d.atrTrailingEnabled is bool)
+        && (!('partialTakeProfitAt15R' in d) || d.partialTakeProfitAt15R is bool)
         && d.updatedAt is timestamp;
     }
 
@@ -147,15 +150,50 @@ service cloud.firestore {
         && d.applied is bool
         && (!('gatePassed' in d) || d.gatePassed is bool)
         && (!('gateSummary' in d) || (d.gateSummary is string && d.gateSummary.size() <= 400))
+        && (!('providerSummary' in d) || (d.providerSummary is string && d.providerSummary.size() <= 200))
         && d.createdAtIso is string && d.createdAtIso.size() >= 1 && d.createdAtIso.size() <= 64
         && d.createdAt is timestamp;
+    }
+
+    function isValidAiConfig(d) {
+      return d.ownerId is string && d.ownerId == request.auth.uid && d.ownerId.size() <= 128
+        && d.mode is string && d.mode in ['single', 'consensus']
+        && d.primaryProviderId is string && d.primaryProviderId in ['free-quant', 'gemini', 'openrouter', 'openai', 'anthropic', 'deepseek', 'qwen', 'xai', 'groq', 'mistral', 'custom']
+        && d.enabledPanelIds is list && d.enabledPanelIds.size() >= 1 && d.enabledPanelIds.size() <= 11
+        && d.modelOverrides is map && d.modelOverrides.size() <= 11
+        && d.quorumRule is string && d.quorumRule in ['majority', 'unanimous', 'min_two']
+        && d.timeoutMs is int && d.timeoutMs >= 5000 && d.timeoutMs <= 45000
+        && d.tieBreaker is string && d.tieBreaker in ['stand_aside', 'primary']
+        && d.updatedAt is timestamp;
+    }
+
+    function isValidDeskPrefs(d) {
+      return d.ownerId is string && d.ownerId == request.auth.uid && d.ownerId.size() <= 128
+        && d.customSymbols is list && d.customSymbols.size() <= 25
+        && d.chartOverlays is map
+        && d.chartOverlays.keys().hasAll(['vwap', 'volume', 'sessionHL', 'bollinger', 'supportResistance'])
+        && d.chartOverlays.keys().hasOnly([
+          'vwap', 'volume', 'sessionHL', 'bollinger', 'supportResistance',
+          'anchoredVwap', 'keltner', 'linReg', 'hma', 'donchian', 'pivots',
+          'supertrend', 'ichimoku', 'macd', 'cvd', 'adx',
+          'gannFan', 'gannSq9', 'gannBox', 'gannSwing', 'patterns', 'smc'
+        ])
+        && d.chartOverlays.vwap is bool
+        && d.chartOverlays.volume is bool
+        && d.chartOverlays.sessionHL is bool
+        && d.chartOverlays.bollinger is bool
+        && d.chartOverlays.supportResistance is bool
+        && d.alerts is list && d.alerts.size() <= 40
+        && (!('customIndicators' in d) || (d.customIndicators is list && d.customIndicators.size() <= 25))
+        && (!('drawingsBySymbol' in d) || (d.drawingsBySymbol is map && d.drawingsBySymbol.size() <= 30))
+        && d.updatedAt is timestamp;
     }
 
     function isValidBacktestRun(d) {
       return d.ownerId is string && d.ownerId == request.auth.uid && d.ownerId.size() <= 128
         && d.symbol is string && d.symbol.size() >= 1 && d.symbol.size() <= 24
         && d.assetClass is string && d.assetClass in ['stocks', 'crypto', 'futures', 'prop']
-        && d.timeframe is string && d.timeframe in ['1m', '5m', '15m']
+        && d.timeframe is string && d.timeframe in ['1m', '5m', '15m', '1h', '4h', '1d']
         && d.barsTested is int && d.barsTested >= 50 && d.barsTested <= 5000
         && d.startingCapital is number && d.startingCapital >= 1000 && d.startingCapital <= 100000000
         && d.endingCapital is number && d.endingCapital >= 0 && d.endingCapital <= 1000000000
@@ -188,7 +226,8 @@ service cloud.firestore {
           'ownerId', 'maxDailyLossPct', 'maxTrailingDrawdownPct', 'riskPerTradePct',
           'maxOpenPositions', 'maxSpreadBps', 'maxConsecutiveLosses', 'newsBlackoutGuard',
           'propConsistencyGuard', 'autoImproveEnabled', 'autoImproveIntervalTrades',
-          'killSwitchActive', 'updatedAt'
+          'killSwitchActive', 'autoBreakevenAt1R', 'atrTrailingEnabled',
+          'partialTakeProfitAt15R', 'updatedAt'
         ])
         && incoming().updatedAt == request.time;
       allow update: if isOwner(userId)
@@ -200,7 +239,8 @@ service cloud.firestore {
           'maxDailyLossPct', 'maxTrailingDrawdownPct', 'riskPerTradePct',
           'maxOpenPositions', 'maxSpreadBps', 'maxConsecutiveLosses', 'newsBlackoutGuard',
           'propConsistencyGuard', 'autoImproveEnabled', 'autoImproveIntervalTrades',
-          'killSwitchActive', 'updatedAt'
+          'killSwitchActive', 'autoBreakevenAt1R', 'atrTrailingEnabled',
+          'partialTakeProfitAt15R', 'updatedAt'
         ]);
       allow delete: if false;
     }
@@ -283,7 +323,7 @@ service cloud.firestore {
         && incoming().keys().hasOnly([
           'ownerId', 'symbol', 'assetClass', 'regime', 'diagnosis', 'keyFindings', 'riskAdjustment',
           'proposedParams', 'baseParams', 'expectedImpact', 'confidence', 'applied',
-          'gatePassed', 'gateSummary', 'createdAtIso', 'createdAt'
+          'gatePassed', 'gateSummary', 'providerSummary', 'createdAtIso', 'createdAt'
         ])
         && incoming().createdAt == request.time;
       allow update: if isOwner(userId)
@@ -316,6 +356,51 @@ service cloud.firestore {
         && incoming().createdAt == request.time;
       allow update: if false;
       allow delete: if isOwner(userId) && isValidId(backtestId) && existing().ownerId == request.auth.uid;
+    }
+
+    match /users/{userId}/aiConfig/{configId} {
+      allow get: if isOwner(userId) && isValidId(configId);
+      allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+      allow create: if isOwner(userId)
+        && isValidId(configId)
+        && isValidAiConfig(incoming())
+        && incoming().keys().hasAll([
+          'ownerId', 'mode', 'primaryProviderId', 'enabledPanelIds', 'modelOverrides',
+          'quorumRule', 'timeoutMs', 'tieBreaker', 'updatedAt'
+        ])
+        && incoming().keys().hasOnly([
+          'ownerId', 'mode', 'primaryProviderId', 'enabledPanelIds', 'modelOverrides',
+          'quorumRule', 'timeoutMs', 'tieBreaker', 'updatedAt'
+        ])
+        && incoming().updatedAt == request.time;
+      allow update: if isOwner(userId)
+        && isValidId(configId)
+        && isValidAiConfig(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'mode', 'primaryProviderId', 'enabledPanelIds', 'modelOverrides',
+          'quorumRule', 'timeoutMs', 'tieBreaker', 'updatedAt'
+        ]);
+      allow delete: if false;
+    }
+
+    match /users/{userId}/deskPrefs/{prefId} {
+      allow get: if isOwner(userId) && isValidId(prefId);
+      allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+      allow create: if isOwner(userId)
+        && isValidId(prefId)
+        && isValidDeskPrefs(incoming())
+        && incoming().keys().hasAll(['ownerId', 'customSymbols', 'chartOverlays', 'alerts', 'updatedAt'])
+        && incoming().keys().hasOnly(['ownerId', 'customSymbols', 'chartOverlays', 'alerts', 'customIndicators', 'drawingsBySymbol', 'updatedAt'])
+        && incoming().updatedAt == request.time;
+      allow update: if isOwner(userId)
+        && isValidId(prefId)
+        && isValidDeskPrefs(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['customSymbols', 'chartOverlays', 'alerts', 'customIndicators', 'drawingsBySymbol', 'updatedAt']);
+      allow delete: if false;
     }
   }
 }

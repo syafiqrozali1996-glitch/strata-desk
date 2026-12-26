@@ -82,6 +82,9 @@ service cloud.firestore {
         && d.autoImproveEnabled is bool
         && d.autoImproveIntervalTrades is int && d.autoImproveIntervalTrades >= 3 && d.autoImproveIntervalTrades <= 100
         && d.killSwitchActive is bool
+        && (!('autoBreakevenAt1R' in d) || d.autoBreakevenAt1R is bool)
+        && (!('atrTrailingEnabled' in d) || d.atrTrailingEnabled is bool)
+        && (!('partialTakeProfitAt15R' in d) || d.partialTakeProfitAt15R is bool)
         && d.updatedAt is timestamp;
     }
 
@@ -188,7 +191,8 @@ service cloud.firestore {
           'ownerId', 'maxDailyLossPct', 'maxTrailingDrawdownPct', 'riskPerTradePct',
           'maxOpenPositions', 'maxSpreadBps', 'maxConsecutiveLosses', 'newsBlackoutGuard',
           'propConsistencyGuard', 'autoImproveEnabled', 'autoImproveIntervalTrades',
-          'killSwitchActive', 'updatedAt'
+          'killSwitchActive', 'autoBreakevenAt1R', 'atrTrailingEnabled',
+          'partialTakeProfitAt15R', 'updatedAt'
         ])
         && incoming().updatedAt == request.time;
       allow update: if isOwner(userId)
@@ -200,7 +204,8 @@ service cloud.firestore {
           'maxDailyLossPct', 'maxTrailingDrawdownPct', 'riskPerTradePct',
           'maxOpenPositions', 'maxSpreadBps', 'maxConsecutiveLosses', 'newsBlackoutGuard',
           'propConsistencyGuard', 'autoImproveEnabled', 'autoImproveIntervalTrades',
-          'killSwitchActive', 'updatedAt'
+          'killSwitchActive', 'autoBreakevenAt1R', 'atrTrailingEnabled',
+          'partialTakeProfitAt15R', 'updatedAt'
         ]);
       allow delete: if false;
     }

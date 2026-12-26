@@ -17,6 +17,9 @@
         "autoImproveEnabled": { "type": "boolean" },
         "autoImproveIntervalTrades": { "type": "integer" },
         "killSwitchActive": { "type": "boolean" },
+        "autoBreakevenAt1R": { "type": "boolean" },
+        "atrTrailingEnabled": { "type": "boolean" },
+        "partialTakeProfitAt15R": { "type": "boolean" },
         "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": [
@@ -148,6 +151,7 @@
         "applied": { "type": "boolean" },
         "gatePassed": { "type": "boolean" },
         "gateSummary": { "type": "string", "maxLength": 400 },
+        "providerSummary": { "type": "string", "maxLength": 200 },
         "createdAtIso": { "type": "string", "maxLength": 64 },
         "createdAt": { "type": "string", "format": "date-time" }
       },
@@ -212,6 +216,47 @@
         "createdAtIso",
         "createdAt"
       ]
+    },
+    "AiConfig": {
+      "title": "AiConfig",
+      "description": "Non-secret multi-AI brain preferences, model selections, and consensus voting policy. No API keys are stored.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "mode": { "type": "string", "enum": ["single", "consensus"] },
+        "primaryProviderId": { "type": "string", "enum": ["gemini", "openai", "anthropic", "qwen", "deepseek", "openrouter", "groq", "mistral", "custom"] },
+        "enabledPanelIds": { "type": "array" },
+        "modelOverrides": { "type": "object" },
+        "quorumRule": { "type": "string", "enum": ["majority", "unanimous", "min_two"] },
+        "timeoutMs": { "type": "integer" },
+        "tieBreaker": { "type": "string", "enum": ["stand_aside", "primary"] },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerId",
+        "mode",
+        "primaryProviderId",
+        "enabledPanelIds",
+        "modelOverrides",
+        "quorumRule",
+        "timeoutMs",
+        "tieBreaker",
+        "updatedAt"
+      ]
+    },
+    "DeskPrefs": {
+      "title": "DeskPrefs",
+      "description": "User-synced custom watchlist tickers, chart overlay toggles, and price/MTF alert rules.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "customSymbols": { "type": "array" },
+        "chartOverlays": { "type": "object" },
+        "alerts": { "type": "array" },
+        "customIndicators": { "type": "array" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "customSymbols", "chartOverlays", "alerts", "updatedAt"]
     }
   },
   "firestore": {
@@ -225,7 +270,7 @@
     },
     "/users/{userId}/strategyVersions/{versionId}": {
       "schema": { "$ref": "#/entities/StrategyVersion" },
-      "description": "Versioned strategy parameters produced by baseline, manual edits, or Gemini AI tuning."
+      "description": "Versioned strategy parameters produced by baseline, manual edits, or multi-AI consensus tuning."
     },
     "/users/{userId}/trades/{tradeId}": {
       "schema": { "$ref": "#/entities/TradeRecord" },
@@ -233,11 +278,19 @@
     },
     "/users/{userId}/reflections/{reflectionId}": {
       "schema": { "$ref": "#/entities/ReflectionReport" },
-      "description": "Gemini AI post-trade reflections and proposed parameter mutations."
+      "description": "Multi-AI post-trade reflections and proposed parameter mutations."
     },
     "/users/{userId}/backtests/{backtestId}": {
       "schema": { "$ref": "#/entities/BacktestRun" },
       "description": "Saved historical backtest summaries."
+    },
+    "/users/{userId}/aiConfig/{configId}": {
+      "schema": { "$ref": "#/entities/AiConfig" },
+      "description": "Non-secret multi-AI brain preferences and consensus policy."
+    },
+    "/users/{userId}/deskPrefs/{prefId}": {
+      "schema": { "$ref": "#/entities/DeskPrefs" },
+      "description": "User watchlist custom symbols, chart overlay toggles, and price/MTF alert rules."
     }
   }
 }

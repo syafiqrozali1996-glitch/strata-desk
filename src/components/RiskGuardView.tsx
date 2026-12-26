@@ -320,6 +320,51 @@ export function RiskGuardView({
             />
           </label>
 
+          <label className="flex items-start justify-between gap-4 cursor-pointer pt-4 border-t border-slate-800/70">
+            <div>
+              <div className="text-xs font-medium text-white">Auto breakeven at +1R</div>
+              <div className="text-[11px] text-slate-400 mt-0.5 leading-relaxed">
+                Move protective stop to entry price once unrealized gain reaches 1× initial risk.
+              </div>
+            </div>
+            <input
+              type="checkbox"
+              checked={riskConfig.autoBreakevenAt1R ?? true}
+              onChange={(e) => onUpdateRisk({ autoBreakevenAt1R: e.target.checked })}
+              className="accent-[#0EA5E9] w-4 h-4 mt-0.5 shrink-0"
+            />
+          </label>
+
+          <label className="flex items-start justify-between gap-4 cursor-pointer pt-4 border-t border-slate-800/70">
+            <div>
+              <div className="text-xs font-medium text-white">Dynamic ATR trailing stop</div>
+              <div className="text-[11px] text-slate-400 mt-0.5 leading-relaxed">
+                Ratchet stop monotonically behind price by 1.1× ATR after +0.75R.
+              </div>
+            </div>
+            <input
+              type="checkbox"
+              checked={riskConfig.atrTrailingEnabled ?? true}
+              onChange={(e) => onUpdateRisk({ atrTrailingEnabled: e.target.checked })}
+              className="accent-[#0EA5E9] w-4 h-4 mt-0.5 shrink-0"
+            />
+          </label>
+
+          <label className="flex items-start justify-between gap-4 cursor-pointer pt-4 border-t border-slate-800/70">
+            <div>
+              <div className="text-xs font-medium text-white">Partial scale-out at +1.5R</div>
+              <div className="text-[11px] text-slate-400 mt-0.5 leading-relaxed">
+                Realize 50% of position size at +1.5R and lock remaining runner at breakeven.
+              </div>
+            </div>
+            <input
+              type="checkbox"
+              checked={riskConfig.partialTakeProfitAt15R ?? true}
+              onChange={(e) => onUpdateRisk({ partialTakeProfitAt15R: e.target.checked })}
+              className="accent-[#0EA5E9] w-4 h-4 mt-0.5 shrink-0"
+            />
+          </label>
+
           <div className="pt-4 border-t border-slate-800/70">
             <div className="flex justify-between text-xs mb-2">
               <span className="text-slate-300">Auto-improve trigger cadence</span>
