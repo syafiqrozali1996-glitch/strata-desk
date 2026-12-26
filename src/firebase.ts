@@ -3,9 +3,14 @@ import { getAuth, GoogleAuthProvider, signInWithPopup, signOut } from 'firebase/
 import { doc, getDocFromServer, getFirestore } from 'firebase/firestore';
 import firebaseConfig from '../firebase-applet-config.json';
 
-const app = initializeApp(firebaseConfig);
-export const db = getFirestore(app, firebaseConfig.firestoreDatabaseId);
-export const auth = getAuth(app);
+const apiKey = import.meta.env.VITE_FIREBASE_API_KEY?.trim();
+const app = apiKey ? initializeApp({ ...firebaseConfig, apiKey }) : null;
+const db = app ? getFirestore(app, firebaseConfig.firestoreDatabaseId) : null;
+export function requireDb() {
+  if (!db) throw new Error('Cloud storage requires Firebase setup.');
+  return db;
+}
+export const auth = app ? getAuth(app) : null;
 export const googleProvider = new GoogleAuthProvider();
 
 export enum OperationType {
@@ -42,13 +47,13 @@ export function handleFirestoreError(
   const errInfo: FirestoreErrorInfo = {
     error: error instanceof Error ? error.message : String(error),
     authInfo: {
-      userId: auth.currentUser?.uid,
-      email: auth.currentUser?.email,
-      emailVerified: auth.currentUser?.emailVerified,
-      isAnonymous: auth.currentUser?.isAnonymous,
-      tenantId: auth.currentUser?.tenantId,
+      userId: auth?.currentUser?.uid,
+      email: auth?.currentUser?.email,
+      emailVerified: auth?.currentUser?.emailVerified,
+      isAnonymous: auth?.currentUser?.isAnonymous,
+      tenantId: auth?.currentUser?.tenantId,
       providerInfo:
-        auth.currentUser?.providerData?.map((provider) => ({
+        auth?.currentUser?.providerData?.map((provider) => ({
           providerId: provider.providerId,
           email: provider.email,
         })) || [],
@@ -61,6 +66,7 @@ export function handleFirestoreError(
 }
 
 export async function testConnection(): Promise<void> {
+  if (!db) return;
   try {
     await getDocFromServer(doc(db, 'test', 'connection'));
   } catch (error) {
@@ -71,11 +77,12 @@ export async function testConnection(): Promise<void> {
 }
 
 export async function signInWithGoogle() {
+  if (!auth) throw new Error('Google sign-in requires Firebase setup.');
   return signInWithPopup(auth, googleProvider);
 }
 
 export async function signOutUser() {
-  return signOut(auth);
+  if (auth) return signOut(auth);
 }
 
-testConnection();
+if (db) testConnection();

@@ -12,7 +12,7 @@ import {
   where,
   writeBatch,
 } from 'firebase/firestore';
-import { db, handleFirestoreError, OperationType } from '../firebase';
+import { requireDb, handleFirestoreError, OperationType } from '../firebase';
 import { BLUEPRINT_LIMITS } from './constants';
 import type {
   BacktestResult,
@@ -55,7 +55,7 @@ export async function loadUserWorkspace(uid: string): Promise<LoadedWorkspace> {
   };
 
   try {
-    const riskSnap = await getDoc(doc(db, basePath, 'riskConfig', 'current'));
+    const riskSnap = await getDoc(doc(requireDb(), basePath, 'riskConfig', 'current'));
     if (riskSnap.exists()) {
       const d = riskSnap.data();
       result.riskConfig = {
@@ -78,7 +78,7 @@ export async function loadUserWorkspace(uid: string): Promise<LoadedWorkspace> {
 
   try {
     const q = query(
-      collection(db, basePath, 'brokers'),
+      collection(requireDb(), basePath, 'brokers'),
       where('ownerId', '==', uid),
       limit(25)
     );
@@ -99,7 +99,7 @@ export async function loadUserWorkspace(uid: string): Promise<LoadedWorkspace> {
 
   try {
     const q = query(
-      collection(db, basePath, 'strategyVersions'),
+      collection(requireDb(), basePath, 'strategyVersions'),
       where('ownerId', '==', uid),
       limit(40)
     );
@@ -128,7 +128,7 @@ export async function loadUserWorkspace(uid: string): Promise<LoadedWorkspace> {
 
   try {
     const q = query(
-      collection(db, basePath, 'trades'),
+      collection(requireDb(), basePath, 'trades'),
       where('ownerId', '==', uid),
       limit(80)
     );
@@ -161,7 +161,7 @@ export async function loadUserWorkspace(uid: string): Promise<LoadedWorkspace> {
 
   try {
     const q = query(
-      collection(db, basePath, 'reflections'),
+      collection(requireDb(), basePath, 'reflections'),
       where('ownerId', '==', uid),
       limit(20)
     );
@@ -193,7 +193,7 @@ export async function loadUserWorkspace(uid: string): Promise<LoadedWorkspace> {
 
   try {
     const q = query(
-      collection(db, basePath, 'backtests'),
+      collection(requireDb(), basePath, 'backtests'),
       where('ownerId', '==', uid),
       limit(20)
     );
@@ -231,7 +231,7 @@ export async function loadUserWorkspace(uid: string): Promise<LoadedWorkspace> {
 export async function saveRiskConfigDoc(uid: string, config: RiskConfig): Promise<void> {
   const path = `users/${uid}/riskConfig/current`;
   try {
-    await setDoc(doc(db, path), {
+    await setDoc(doc(requireDb(), path), {
       ownerId: uid,
       maxDailyLossPct: Number(config.maxDailyLossPct),
       maxTrailingDrawdownPct: Number(config.maxTrailingDrawdownPct),
@@ -255,7 +255,7 @@ export async function saveBrokerStateDoc(uid: string, broker: BrokerProfile): Pr
   const brokerId = sanitizeId(broker.id);
   const path = `users/${uid}/brokers/${brokerId}`;
   try {
-    await setDoc(doc(db, path), {
+    await setDoc(doc(requireDb(), path), {
       ownerId: uid,
       brokerId,
       mode: broker.mode,
@@ -274,7 +274,7 @@ export async function saveStrategyVersionDoc(uid: string, ver: StrategyVersion):
   const id = sanitizeId(ver.id);
   const path = `users/${uid}/strategyVersions/${id}`;
   try {
-    await setDoc(doc(db, path), {
+    await setDoc(doc(requireDb(), path), {
       ownerId: uid,
       version: Math.round(ver.version),
       label: clampStr(ver.label, BLUEPRINT_LIMITS.labelMaxLength, `Strategy v${ver.version}`),
@@ -301,12 +301,12 @@ export async function setActiveStrategyVersionBatch(
 ): Promise<void> {
   const basePath = `users/${uid}/strategyVersions`;
   try {
-    const batch = writeBatch(db);
+    const batch = writeBatch(requireDb());
     for (const v of versions) {
       const id = sanitizeId(v.id);
       const shouldBeActive = id === sanitizeId(activeId);
       if (v.isActive !== shouldBeActive) {
-        batch.update(doc(db, basePath, id), { isActive: shouldBeActive });
+        batch.update(doc(requireDb(), basePath, id), { isActive: shouldBeActive });
       }
     }
     await batch.commit();
@@ -319,7 +319,7 @@ export async function saveTradeDoc(uid: string, trade: TradeRecord): Promise<voi
   const id = sanitizeId(trade.id);
   const path = `users/${uid}/trades/${id}`;
   try {
-    await setDoc(doc(db, path), {
+    await setDoc(doc(requireDb(), path), {
       ownerId: uid,
       symbol: clampStr(trade.symbol, BLUEPRINT_LIMITS.symbolMaxLength, 'UNKNOWN'),
       assetClass: trade.assetClass,
@@ -347,7 +347,7 @@ export async function deleteTradeDoc(uid: string, tradeId: string): Promise<void
   const id = sanitizeId(tradeId);
   const path = `users/${uid}/trades/${id}`;
   try {
-    await deleteDoc(doc(db, path));
+    await deleteDoc(doc(requireDb(), path));
   } catch (err) {
     handleFirestoreError(err, OperationType.DELETE, path);
   }
@@ -360,7 +360,7 @@ export async function saveReflectionDoc(uid: string, report: ReflectionReport): 
     const safeFindings = (report.keyFindings || ['No additional findings reported'])
       .slice(0, 8)
       .map((f) => clampStr(f, 400, 'Observation recorded'));
-    await setDoc(doc(db, path), {
+    await setDoc(doc(requireDb(), path), {
       ownerId: uid,
       symbol: clampStr(report.symbol, BLUEPRINT_LIMITS.symbolMaxLength, 'MULTI'),
       assetClass: report.assetClass,
@@ -387,7 +387,7 @@ export async function markReflectionApplied(uid: string, reflectionId: string): 
   const id = sanitizeId(reflectionId);
   const path = `users/${uid}/reflections/${id}`;
   try {
-    await updateDoc(doc(db, path), { applied: true });
+    await updateDoc(doc(requireDb(), path), { applied: true });
   } catch (err) {
     handleFirestoreError(err, OperationType.UPDATE, path);
   }
@@ -397,7 +397,7 @@ export async function saveBacktestDoc(uid: string, run: BacktestResult): Promise
   const id = sanitizeId(run.id);
   const path = `users/${uid}/backtests/${id}`;
   try {
-    await setDoc(doc(db, path), {
+    await setDoc(doc(requireDb(), path), {
       ownerId: uid,
       symbol: clampStr(run.symbol, BLUEPRINT_LIMITS.symbolMaxLength, 'UNKNOWN'),
       assetClass: run.assetClass,
