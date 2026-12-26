@@ -158,6 +158,11 @@ export default function App() {
 
   // Auth listener
   useEffect(() => {
+    if (!auth) {
+      setAuthReady(true);
+      setGuestMode(true);
+      return;
+    }
     const unsub = onAuthStateChanged(auth, (nextUser) => {
       setUser(nextUser);
       setAuthReady(true);
